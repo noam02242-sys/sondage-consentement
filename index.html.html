@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sondage - Consentement</title>
+  <style>
+    :root{font-family:Inter,system-ui,Arial,Helvetica,sans-serif;color:#222}
+    body{margin:0;background:#f7f8fb;padding:32px;display:flex;justify-content:center}
+    .container{width:100%;max-width:900px;background:#fff;padding:24px;border-radius:12px;box-shadow:0 6px 20px rgba(20,20,40,0.06)}
+    h1{margin-top:0;font-size:22px}
+    label{display:block;font-weight:600;margin-top:12px}
+    input[type=text], textarea, select{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin-top:6px;font-size:14px}
+    textarea{min-height:80px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .actions{display:flex;gap:10px;margin-top:16px}
+    button{padding:10px 14px;border-radius:8px;border:none;background:#1f6feb;color:#fff;cursor:pointer}
+    button.secondary{background:#6b7280}
+    .responses{margin-top:22px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .small{font-size:13px;color:#555}
+    .hint{font-size:13px;color:#666;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Sondage sur le consentement</h1>
+    <p class="small">Merci de demander au répondant son nom, prénom et profession avant de répondre. Toutes les réponses sont stockées localement (sur votre navigateur) — vous pouvez ensuite les exporter au format CSV.</p>
+
+    <form id="surveyForm">
+      <div class="row">
+        <div>
+          <label for="prenom">Prénom *</label>
+          <input id="prenom" name="prenom" type="text" required />
+        </div>
+        <div>
+          <label for="nom">Nom *</label>
+          <input id="nom" name="nom" type="text" required />
+        </div>
+      </div>
+
+      <label for="profession">Profession *</label>
+      <input id="profession" name="profession" type="text" required />
+
+      <hr style="margin:18px 0;border:none;border-top:1px solid #eee" />
+
+      <!-- Questions du sondage : chaque réponse libre est une textarea -->
+      <label for="q1">1) Comment définiriez-vous le consentement en une phrase ?</label>
+      <textarea id="q1" name="q1" placeholder="Écrivez votre réponse..." required></textarea>
+
+      <label for="q2">2) Vous sentez-vous à l'aise de dire non lorsque vous ne souhaitez pas quelque chose ?</label>
+      <textarea id="q2" name="q2" placeholder="Oui / Non / Commentaires..." required></textarea>
+
+      <label for="q3">3) Avez-vous déjà été confronté à une situation où votre consentement n'a pas été respecté ?</label>
+      <textarea id="q3" name="q3" placeholder="Racontez si vous le souhaitez (anonyme possible)..." required></textarea>
+
+      <label for="q4">4) Pensez-vous que le sujet du consentement est suffisamment abordé dans la société, à l'école ou au travail ?</label>
+      <textarea id="q4" name="q4" placeholder="Oui / Non / Commentaires..." required></textarea>
+
+      <label for="q5">5) Pensez-vous qu'un consentement obtenu par l'insistance soit valable ?</label>
+      <textarea id="q5" name="q5" placeholder="Oui / Non / Commentaires..." required></textarea>
+
+      <label for="q6">6) Pensez-vous que les gens comprennent ce qu'est le consentement ?</label>
+      <textarea id="q6" name="q6" placeholder="Oui / Non / Commentaires..." required></textarea>
+
+      <label for="q7">7) Pensez-vous qu'il existe suffisamment de campagnes d'information sur le consentement ?</label>
+      <textarea id="q7" name="q7" placeholder="Oui / Non / Commentaires..." required></textarea>
+
+      <div class="actions">
+        <button type="submit">Enregistrer la réponse</button>
+        <button type="button" class="secondary" id="exportCsv">Exporter CSV</button>
+        <button type="button" class="secondary" id="clearAll">Supprimer les réponses</button>
+      </div>
+    </form>
+
+    <div class="responses">
+      <h2 style="margin-bottom:8px">Réponses collectées</h2>
+      <div id="count" class="small hint">Aucune réponse pour l'instant.</div>
+      <div style="overflow:auto;margin-top:10px;max-height:280px">
+        <table id="responsesTable" aria-live="polite">
+          <thead>
+            <tr>
+              <th>Prénom</th>
+              <th>Nom</th>
+              <th>Profession</th>
+              <th>Réponses (aperçu)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Stockage local : key
+    const STORAGE_KEY = 'sondage_consentement_reponses_v1';
+
+    function loadResponses(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      }catch(e){
+        console.error('Erreur lecture stockage', e);
+        return [];
+      }
+    }
+
+    function saveResponses(list){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      renderResponses();
+    }
+
+    function renderResponses(){
+      const list = loadResponses();
+      const tbody = document.querySelector('#responsesTable tbody');
+      tbody.innerHTML = '';
+      document.getElementById('count').textContent = `${list.length} réponse(s)`;
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+        const preview = [item.q1, item.q2, item.q3, item.q4, item.q5, item.q6, item.q7]
+          .map(s => s ? s.replace(/\s+/g,' ').slice(0,80) : '')
+          .join(' • ');
+        tr.innerHTML = `<td>${escapeHtml(item.prenom)}</td><td>${escapeHtml(item.nom)}</td><td>${escapeHtml(item.profession)}</td><td class="small">${escapeHtml(preview)}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str){
+      if(!str) return '';
+      return str.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    function toCsv(rows){
+      const cols = ['prenom','nom','profession','q1','q2','q3','q4','q5','q6','q7'];
+      const header = cols.join(',');
+      const lines = rows.map(r => cols.map(c => `"${(r[c]||'').replace(/"/g,'""')}"`).join(','));
+      return [header].concat(lines).join('\n');
+    }
+
+    // Handlers
+    document.getElementById('surveyForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      const form = e.target;
+      const data = {
+        prenom: form.prenom.value.trim(),
+        nom: form.nom.value.trim(),
+        profession: form.profession.value.trim(),
+        q1: form.q1.value.trim(),
+        q2: form.q2.value.trim(),
+        q3: form.q3.value.trim(),
+        q4: form.q4.value.trim(),
+        q5: form.q5.value.trim(),
+        q6: form.q6.value.trim(),
+        q7: form.q7.value.trim(),
+        timestamp: new Date().toISOString()
+      };
+
+      // Basic validation
+      if(!data.prenom || !data.nom || !data.profession){
+        alert('Merci de renseigner le prénom, le nom et la profession.');
+        return;
+      }
+
+      const list = loadResponses();
+      list.push(data);
+      saveResponses(list);
+
+      form.reset();
+      alert('Réponse enregistrée.');
+    });
+
+    document.getElementById('exportCsv').addEventListener('click', function(){
+      const list = loadResponses();
+      if(!list.length){ alert('Aucune réponse à exporter.'); return; }
+      const csv = toCsv(list);
+      const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'reponses_sondage_consentement.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('clearAll').addEventListener('click', function(){
+      if(confirm('Supprimer toutes les réponses stockées localement ?')){
+        localStorage.removeItem(STORAGE_KEY);
+        renderResponses();
+      }
+    });
+
+    // Affichage initial
+    renderResponses();
+  </script>
+</body>
+</html>
